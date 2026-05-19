@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>滑动验证码示例</title>
+  <link rel="stylesheet" href="/css/captcha.css" />
+</head>
+<body>
+  <div class="page">
+    <h1>滑动验证码</h1>
+    <p>点击下方按钮，完成拼图验证</p>
+    <button type="button" class="btn-primary" id="openCaptcha">显示验证码</button>
+  </div>
+
+  <!-- 验证码弹窗 -->
+  <div class="captcha-overlay" id="captchaOverlay">
+    <div class="captcha-modal" id="captchaModal">
+      <header class="captcha-header">
+        <span>安全验证</span>
+        <button type="button" class="captcha-close" id="captchaClose" aria-label="关闭">&times;</button>
+      </header>
+      <section class="captcha-body">
+        <div class="captcha-panel" id="captchaPanel">
+          <img class="captcha-bg" id="captchaBg" alt="背景" draggable="false" />
+          <img class="captcha-piece" id="captchaPiece" alt="滑块" draggable="false" />
+          <div class="captcha-refresh-mask" id="refreshMask">加载中...</div>
+        </div>
+        <div class="captcha-toolbar">
+          <button type="button" class="captcha-refresh-btn" id="captchaRefresh" title="刷新验证码" aria-label="刷新"></button>
+        </div>
+        <div class="captcha-slider-wrap" id="sliderWrap">
+          <div class="captcha-slider-track" id="sliderTrack"></div>
+          <span class="captcha-slider-tip" id="sliderTip">向右滑动完成拼图</span>
+          <button type="button" class="captcha-slider-btn" id="sliderBtn" aria-label="拖动滑块"></button>
+        </div>
+        <p class="captcha-status" id="captchaStatus"></p>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/js/captcha.js"></script>
+</body>
+</html>

@@ -43,6 +43,7 @@ function cleanupSessions() {
 function piecePath(x, y, size) {
   const r = size / 4;
   const s = size;
+  
   return `
     M ${x} ${y + r}
     Q ${x} ${y} ${x + r} ${y}
@@ -89,8 +90,11 @@ function createScene() {
       </linearGradient>
     </defs>
     <rect width="100%" height="100%" fill="url(#g${gradId})"/>
-    ${shapes.join('')}
+
   `;
+
+
+  //     ${shapes.join('')}
   return baseLayer;
 }
 

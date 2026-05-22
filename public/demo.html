@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG path 演示 - 滑动验证码拼图</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+      line-height: 1.6;
+      color: #333;
+      background: #f5f7fa;
+    }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    h2 { font-size: 17px; margin: 28px 0 12px; color: #1a5fb4; }
+    p { margin: 8px 0; }
+    code, pre {
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+    }
+    pre {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      margin: 16px 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #e4e7eb;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th { background: #eef4fc; }
+    .demo-svg-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      align-items: flex-start;
+    }
+    .demo-box { text-align: center; }
+    .demo-box p { font-size: 13px; color: #666; margin-top: 8px; }
+    svg.demo {
+      background: #e8ecf0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    .point { fill: #e74c3c; }
+    .point-label {
+      font-size: 11px;
+      fill: #c0392b;
+      font-weight: bold;
+    }
+    .hint { font-size: 13px; color: #666; }
+    .cmd { color: #9cdcfe; }
+    .num { color: #b5cea8; }
+  </style>
+</head>
+<body>
+  <h1>SVG &lt;path&gt; 入门 Demo</h1>
+  <p class="hint">对应项目 <code>utils/captcha.js</code> 里的 <code>piecePath()</code>，用浏览器直接打开本页即可（需先 <code>node index.js</code> 访问 <code>http://localhost:3000/demo.html</code>）。</p>
+
+  <div class="card">
+    <h2>1. path 是什么？</h2>
+    <p>SVG 里用 <code>&lt;path d="..."&gt;</code> 描述一条<strong>可填充、可描边</strong>的轮廓。验证码里用它：</p>
+    <ul>
+      <li>在背景上画出<strong>缺口</strong>（半透明黑色填充）</li>
+      <li>作为<strong>裁剪区域</strong>，裁出和缺口形状一致的拼图块</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>2. 常用命令（和你代码里的一致）</h2>
+    <table>
+      <thead>
+        <tr><th>命令</th><th>含义</th><th>示例</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>M x y</code></td><td>MoveTo：笔尖移到 (x,y)，不画线</td><td><code>M 10 20</code></td></tr>
+        <tr><td><code>L x y</code></td><td>LineTo：直线到 (x,y)</td><td><code>L 100 20</code></td></tr>
+        <tr><td><code>Q cx cy x y</code></td><td>二次贝塞尔曲线到 (x,y)，(cx,cy) 是控制点（常用来画圆角）</td><td><code>Q 10 10 20 10</code></td></tr>
+        <tr><td><code>Z</code></td><td>闭合路径：从当前点连回起点</td><td><code>Z</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>3. 可视化：拼图块路径（size=42, 起点 0,0）</h2>
+    <div class="demo-svg-wrap">
+      <div class="demo-box">
+        <svg class="demo" width="120" height="120" viewBox="-8 -8 70 70">
+          <!-- 仅描边：看清轮廓 -->
+          <path id="shapeStroke" fill="rgba(52,152,219,0.25)" stroke="#2980b9" stroke-width="2"/>
+          <!-- 路径关键点 -->
+          <g id="points"></g>
+        </svg>
+        <p>填充 + 描边 + 红点为关键拐点</p>
+      </div>
+      <div class="demo-box">
+        <svg class="demo" width="320" height="160" viewBox="0 0 320 160">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#6c9bd2"/>
+              <stop offset="100%" stop-color="#9b7ed9"/>
+            </linearGradient>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#bg)"/>
+          <!-- 缺口：和 captcha 里 buildBackground 一样 -->
+          <path id="hole" fill="rgba(0,0,0,0.45)"/>
+          <!-- 拼图块位置示意 -->
+          <path id="pieceAtZero" fill="rgba(255,255,255,0.3)" stroke="#fff" stroke-width="2" transform="translate(0, 40)"/>
+        </svg>
+        <p>模拟背景缺口（x=120, y=40）</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. 路径是怎么一圈画出来的？</h2>
+    <p>设 <code>size=42</code>，<code>r=size/4≈10.5</code>，从左上角圆角下方开始，顺时针：</p>
+    <ol style="font-size:14px; padding-left:20px;">
+      <li><code>M</code> 移到起点 → 左上圆角 → 上边 → 右上圆角</li>
+      <li><code>L</code> 到右侧中间 → <code>Q</code> 画出<strong>右侧凸起</strong>（验证码特征）</li>
+      <li>继续 <code>L</code> + <code>Q</code> 画右下、底边、左下圆角 → <code>Z</code> 闭合</li>
+    </ol>
+    <pre id="pathCode"></pre>
+  </div>
+
+  <div class="card">
+    <h2>5. 在项目里怎么用？</h2>
+    <pre><span class="cmd">// 1. 生成 d 字符串</span>
+const d = piecePath(120, 40, 42);
+
+<span class="cmd">// 2. 背景挖洞</span>
+&lt;path d="${d}" fill="rgba(0,0,0,0.45)"/&gt;
+
+<span class="cmd">// 3. 拼图块：clipPath 按同样形状裁剪</span>
+&lt;clipPath&gt;&lt;path d="${piecePath(0,0,42)}" transform="translate(4,4)"/&gt;&lt;/clipPath&gt;</pre>
+    <p>拖动滑块时，只是把拼图块 <code>left</code> 从 0 移到与缺口相同的 x；后端保存的 <code>session.x</code> 就是缺口横坐标。</p>
+  </div>
+
+  <div class="card">
+    <h2>6. 自己改参数试试</h2>
+    <p>
+      缺口 X：<input type="range" id="sliderX" min="50" max="220" value="120" />
+      <span id="valX">120</span>
+    </p>
+    <svg class="demo" width="320" height="160" viewBox="0 0 320 160" style="display:block;margin:0 auto;">
+      <rect width="100%" height="100%" fill="#dde4ec"/>
+      <path id="holeInteractive" fill="rgba(0,0,0,0.5)"/>
+      <path id="pieceInteractive" fill="rgba(46,204,113,0.5)" stroke="#27ae60" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <script>
+    /** 与 utils/captcha.js 中 piecePath 相同 */
+    function piecePath(x, y, size) {
+      const r = size / 4;
+      const s = size;
+      return `
+        M ${x} ${y + r}
+        Q ${x} ${y} ${x + r} ${y}
+        L ${x + s - r} ${y}
+        Q ${x + s} ${y} ${x + s} ${y + r}
+        L ${x + s} ${y + s / 2 - r}
+        Q ${x + s + r} ${y + s / 2} ${x + s} ${y + s / 2 + r}
+        L ${x + s} ${y + s - r}
+        Q ${x + s} ${y + s} ${x + s - r} ${y + s}
+        L ${x + r} ${y + s}
+        Q ${x} ${y + s} ${x} ${y + s - r}
+        Z
+      `.replace(/\s+/g, ' ').trim();
+    }
+
+    const SIZE = 42;
+    const d0 = piecePath(0, 0, SIZE);
+
+    document.getElementById('shapeStroke').setAttribute('d', d0);
+    document.getElementById('pathCode').textContent = d0;
+
+    // 缺口演示
+    const holeX = 120, holeY = 40;
+    document.getElementById('hole').setAttribute('d', piecePath(holeX, holeY, SIZE));
+    document.getElementById('pieceAtZero').setAttribute('d', piecePath(0, 0, SIZE));
+
+    // 标注关键点（size=42 时的逻辑位置）
+    const r = SIZE / 4;
+    const labels = [
+      [0, r, 'M 起点'],
+      [r, 0, '左上圆角'],
+      [SIZE, r, '右上'],
+      [SIZE + r, SIZE / 2, '凸起'],
+      [SIZE, SIZE, '右下'],
+      [0, SIZE, '左下'],
+    ];
+    const g = document.getElementById('points');
+    labels.forEach(([px, py, text]) => {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', px);
+      c.setAttribute('cy', py);
+      c.setAttribute('r', 3);
+      c.setAttribute('class', 'point');
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', px + 4);
+      t.setAttribute('y', py - 4);
+      t.setAttribute('class', 'point-label');
+      t.textContent = text;
+      g.appendChild(c);
+      g.appendChild(t);
+    });
+
+    // 交互：拖动改变缺口 x
+    const sliderX = document.getElementById('sliderX');
+    const valX = document.getElementById('valX');
+    const holeEl = document.getElementById('holeInteractive');
+    const pieceEl = document.getElementById('pieceInteractive');
+    const Y = 50;
+
+    function update() {
+      const x = Number(sliderX.value);
+      valX.textContent = x;
+      holeEl.setAttribute('d', piecePath(x, Y, SIZE));
+      pieceEl.setAttribute('d', piecePath(0, 0, SIZE));
+      pieceEl.setAttribute('transform', `translate(${x}, ${Y})`);
+    }
+    sliderX.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG Path 独立练习场</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0f1419;
+      color: #e6edf3;
+      line-height: 1.6;
+      padding: 32px 20px 64px;
+    }
+    header {
+      max-width: 960px;
+      margin: 0 auto 32px;
+    }
+    header h1 { font-size: 26px; font-weight: 600; }
+    header p { color: #8b949e; margin-top: 8px; font-size: 15px; }
+
+    .demo {
+      max-width: 960px;
+      margin: 0 auto 28px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .demo-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid #30363d;
+    }
+    .demo-head h2 {
+      font-size: 18px;
+      color: #58a6ff;
+      font-weight: 600;
+    }
+    .demo-head p { font-size: 13px; color: #8b949e; margin-top: 6px; }
+    .demo-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+    }
+    @media (max-width: 700px) {
+      .demo-body { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap {
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d1117;
+      min-height: 220px;
+    }
+    .canvas-wrap svg {
+      max-width: 100%;
+      height: auto;
+    }
+    .code-wrap {
+      padding: 16px 20px;
+      border-left: 1px solid #30363d;
+      background: #1c2128;
+    }
+    @media (max-width: 700px) {
+      .code-wrap { border-left: none; border-top: 1px solid #30363d; }
+    }
+    pre {
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .tag { color: #7ee787; }
+    .attr { color: #79c0ff; }
+    .val { color: #a5d6ff; }
+    .cmd { color: #ff7b72; }
+    .note { color: #8b949e; }
+
+    /* Demo 5 动画 */
+    @keyframes draw {
+      to { stroke-dashoffset: 0; }
+    }
+    .path-draw {
+      fill: none;
+      stroke: #58a6ff;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      animation: draw 2.5s ease forwards;
+    }
+
+    /* Demo 6 交互 */
+    .slider-row {
+      padding: 12px 20px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      color: #8b949e;
+    }
+    .slider-row input[type="range"] { flex: 1; min-width: 120px; max-width: 280px; }
+    .slider-row output { color: #58a6ff; font-weight: 600; min-width: 36px; }
+
+    footer {
+      max-width: 960px;
+      margin: 40px auto 0;
+      text-align: center;
+      font-size: 13px;
+      color: #484f58;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>SVG Path 独立 Demo 合集</h1>
+    <p>与业务项目无关，纯 SVG 语法练习。可直接双击本文件打开，或通过静态服务器访问。</p>
+  </header>
+
+  <!-- Demo 1 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 1 · 最基础：直线围成矩形</h2>
+      <p><code>M</code> 起点 → <code>L</code> 画直线 → <code>Z</code> 闭合</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="200" height="160" viewBox="0 0 200 160">
+          <path d="M 30 30 L 170 30 L 170 130 L 30 130 Z"
+                fill="#238636" stroke="#3fb950" stroke-width="2"/>
+          <circle cx="30" cy="30" r="5" fill="#f85149"/>
+          <text x="38" y="34" fill="#f85149" font-size="12">M 起点</text>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="tag">&lt;path</span>
+  <span class="attr">d</span>=<span class="val">"M 30 30
+     L 170 30
+     L 170 130
+     L 30 130
+     Z"</span>
+  <span class="attr">fill</span>=<span class="val">"#238636"</span>
+<span class="tag">/&gt;</span>
+
+<span class="note">M = MoveTo 移动
+L = LineTo 直线
+Z = 闭合</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 2 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 2 · 三角形 + 相对坐标</h2>
+      <p>小写 <code>l</code> 表示相对当前点偏移（dx, dy）</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="200" height="160" viewBox="0 0 200 160">
+          <path d="M 100 25 L 165 135 L 35 135 Z"
+                fill="#8957e5" stroke="#a371f7" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="val">M 100 25</span>   <span class="note">顶点</span>
+<span class="val">L 165 135</span>  <span class="note">右下</span>
+<span class="val">L 35 135</span>   <span class="note">左下</span>
+<span class="val">Z</span>
+
+<span class="note">等价相对写法：</span>
+<span class="val">M 100 25 l 65 110 l -130 0 Z</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 3 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 3 · 圆角矩形（Q 二次贝塞尔）</h2>
+      <p><code>Q 控制点x 控制点y 终点x 终点y</code> — 常用来画圆角</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="220" height="160" viewBox="0 0 220 160">
+          <path d="M 50 55 Q 50 40 65 40 L 155 40 Q 170 40 170 55
+                   L 170 105 Q 170 120 155 120 L 65 120 Q 50 120 50 105 Z"
+                fill="#1f6feb" stroke="#58a6ff" stroke-width="2"/>
+          <!-- 控制点示意 -->
+          <line x1="50" y1="55" x2="50" y2="40" stroke="#f85149" stroke-dasharray="4"/>
+          <line x1="50" y1="55" x2="65" y2="40" stroke="#f85149" stroke-dasharray="4"/>
+          <circle cx="50" cy="40" r="4" fill="#f85149"/>
+          <text x="58" y="38" fill="#f85149" font-size="11">控制点</text>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="cmd">Q</span> <span class="val">50 40  65 40</span>
+    ↑控制点  ↑终点
+<span class="note">左上角：从 (50,55) 弯到 (65,40)
+四个角各用一段 Q</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 4 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 4 · 心形（C 三次贝塞尔）</h2>
+      <p><code>C c1x c1y c2x c2y x y</code> — 两个控制点，曲线更圆滑</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="200" height="180" viewBox="0 0 200 180">
+          <path d="M 100 145
+                   C 100 145 25 95 25 60
+                   C 25 30 55 20 75 45
+                   C 90 60 100 75 100 75
+                   C 100 75 110 60 125 45
+                   C 145 20 175 30 175 60
+                   C 175 95 100 145 100 145 Z"
+                fill="#da3633" stroke="#ff7b72" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="cmd">C</span> <span class="val">c1x c1y  c2x c2y  x y</span>
+
+<span class="note">三次贝塞尔比 Q 多一个控制点
+适合复杂曲线：心形、波浪、logo</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 5 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 5 · 弧线（A 命令）</h2>
+      <p><code>A rx ry 旋转 大弧 顺时针 x y</code> — 画椭圆弧</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="220" height="160" viewBox="0 0 220 160">
+          <path d="M 30 120 A 80 80 0 0 1 190 120" fill="none" stroke="#d29922" stroke-width="4"/>
+          <path d="M 30 80 A 50 30 0 0 0 190 80" fill="none" stroke="#e3b341" stroke-width="3" stroke-dasharray="6 4"/>
+          <text x="60" y="150" fill="#8b949e" font-size="12">半圆弧 A 80 80</text>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="val">M 30 120</span>
+<span class="val">A 80 80 0 0 1 190 120</span>
+     rx ry 旋转 大弧 顺 终点
+
+<span class="note">画圆/饼图、进度环常用 A
+也可用多个 A 拼圆</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 6 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 6 · 描边动画（stroke-dasharray）</h2>
+      <p>与 path 命令无关，但常用来做「描边绘制」效果</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="240" height="160" viewBox="0 0 240 160">
+          <path class="path-draw"
+                d="M 20 80 Q 60 20 120 80 T 220 80"/>
+          <path d="M 20 80 Q 60 20 120 80 T 220 80"
+                fill="none" stroke="#30363d" stroke-width="3"/>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="attr">stroke-dasharray</span>: <span class="val">400</span>;
+<span class="attr">stroke-dashoffset</span>: <span class="val">400 → 0</span>;
+<span class="attr">animation</span>: <span class="val">draw 2.5s forwards</span>;
+
+<span class="note">虚线长度 = 路径总长度时
+看起来像笔在画线</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 7 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 7 · 交互：用 JS 拼 path</h2>
+      <p>拖动滑块改变扇形角度，体会 path 字符串是「算出来」的</p>
+    </div>
+    <div class="demo-body" style="grid-template-columns: 1fr;">
+      <div class="canvas-wrap">
+        <svg id="pieSvg" width="200" height="200" viewBox="0 0 200 200"></svg>
+      </div>
+      <div class="slider-row">
+        <label>扇形角度</label>
+        <input type="range" id="angle" min="10" max="350" value="120" />
+        <output id="angleOut">120</output>°
+      </div>
+      <div class="code-wrap" style="border-left:none;border-top:1px solid #30363d;">
+        <pre id="pieCode"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 8 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>Demo 8 · 星形（多段 L 拼出来）</h2>
+      <p>复杂图形 = 很多简单命令组合，不必一次背会</p>
+    </div>
+    <div class="demo-body">
+      <div class="canvas-wrap">
+        <svg width="200" height="200" viewBox="0 0 200 200">
+          <path d="M 100 15 L 122 75 L 185 75 L 135 115 L 155 180
+                   L 100 140 L 45 180 L 65 115 L 15 75 L 78 75 Z"
+                fill="#bf8700" stroke="#e3b341" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="code-wrap">
+        <pre><span class="note">10 个顶点 → 10 次 L → Z
+
+工具推荐：
+- SVG 编辑器导出 path
+- path-to-svg-converter
+- AI / Figma 复制 SVG 代码</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo 9 命令速查 -->
+  <section class="demo">
+    <div class="demo-head">
+      <h2>附录 · Path 命令速查表</h2>
+    </div>
+    <div class="code-wrap" style="border-left:none;">
+      <pre>
+命令    参数                     说明
+────────────────────────────────────────────────
+<span class="cmd">M/m</span>   x y                      移动到（大写绝对，小写相对）
+<span class="cmd">L/l</span>   x y                      直线到
+<span class="cmd">H/h</span>   x                        水平线到
+<span class="cmd">V/v</span>   y                        垂直线到
+<span class="cmd">Q/q</span>   cx cy x y                二次贝塞尔
+<span class="cmd">T/t</span>   x y                      平滑二次（控制点镜像）
+<span class="cmd">C/c</span>   c1x c1y c2x c2y x y      三次贝塞尔
+<span class="cmd">S/s</span>   c2x c2y x y              平滑三次
+<span class="cmd">A/a</span>   rx ry rot large sweep x y  椭圆弧
+<span class="cmd">Z/z</span>   —                        闭合路径
+      </pre>
+    </div>
+  </section>
+
+  <footer>svg-path-playground.html · 独立学习用</footer>
+
+  <script>
+    // Demo 7：根据角度生成饼图扇形 path
+    const cx = 100, cy = 100, r = 70;
+    const angleInput = document.getElementById('angle');
+    const angleOut = document.getElementById('angleOut');
+    const pieSvg = document.getElementById('pieSvg');
+    const pieCode = document.getElementById('pieCode');
+
+    function polar(angleDeg) {
+      const rad = (angleDeg - 90) * Math.PI / 180;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad),
+      };
+    }
+
+    function buildPiePath(deg) {
+      const end = polar(deg);
+      const large = deg > 180 ? 1 : 0;
+      return [
+        `M ${cx} ${cy}`,
+        `L ${cx} ${cy - r}`,
+        `A ${r} ${r} 0 ${large} 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`,
+        'Z',
+      ].join('\n   ');
+    }
+
+    function renderPie() {
+      const deg = Number(angleInput.value);
+      angleOut.textContent = deg;
+      const d = buildPiePath(deg);
+      pieSvg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#30363d" stroke-width="2"/>
+        <path d="${d}" fill="#388bfd" stroke="#58a6ff" stroke-width="2"/>
+        <circle cx="${cx}" cy="${cy}" r="4" fill="#f85149"/>
+      `;
+      pieCode.innerHTML =
+        '<span class="tag">&lt;path d="</span>\n   <span class="val">' +
+        d.replace(/\n/g, '\n   ') +
+        '</span><span class="tag">" /&gt;</span>';
+    }
+
+    angleInput.addEventListener('input', renderPie);
+    renderPie();
+  </script>
+</body>
+</html>

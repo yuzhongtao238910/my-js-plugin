@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG 坐标变换 vs Canvas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      line-height: 1.6;
+      padding: 24px 16px 48px;
+    }
+    h1 { font-size: 22px; margin-bottom: 8px; }
+    .intro { color: #666; font-size: 14px; max-width: 900px; margin-bottom: 24px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      max-width: 1100px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      overflow: hidden;
+    }
+    .card h2 {
+      font-size: 15px;
+      padding: 12px 16px;
+      background: #1a5fb4;
+      color: #fff;
+    }
+    .card p.desc {
+      font-size: 13px;
+      color: #666;
+      padding: 10px 16px 0;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 12px 16px 16px;
+    }
+    .box label {
+      display: block;
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 4px;
+      text-align: center;
+    }
+    svg.demo {
+      width: 100%;
+      height: 200px;
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+    }
+    /* 坐标轴参考 */
+    .axis line { stroke: #ddd; stroke-width: 1; }
+    .axis text { font-size: 10px; fill: #999; }
+    .origin { fill: #e74c3c; }
+    pre.code {
+      margin: 0 16px 16px;
+      padding: 12px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-size: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    .kw { color: #9cdcfe; }
+    .fn { color: #dcdcaa; }
+    .str { color: #ce9178; }
+
+    /* 交互区 */
+    .interactive {
+      max-width: 1100px;
+      margin-top: 24px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      padding: 16px;
+      align-items: center;
+      font-size: 14px;
+    }
+    .controls label { display: flex; align-items: center; gap: 8px; }
+    .controls input[type="range"] { width: 140px; }
+    .compare-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 0 16px 16px;
+    }
+    @media (max-width: 700px) {
+      .pair, .compare-row { grid-template-columns: 1fr; }
+    }
+
+    /* SVG 平移缩放画布 */
+    .viewport-card { max-width: 1100px; margin: 24px auto 0; }
+    .viewport-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 16px;
+      align-items: center;
+      font-size: 13px;
+      border-bottom: 1px solid #eee;
+    }
+    .viewport-toolbar button {
+      padding: 6px 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .viewport-toolbar button:hover { background: #eef4fc; border-color: #1a5fb4; }
+    .viewport-stats { color: #666; margin-left: auto; font-family: Consolas, monospace; font-size: 12px; }
+    .viewport-wrap {
+      padding: 16px;
+      background: #2d333b;
+    }
+    svg.viewport-svg {
+      display: block;
+      width: 100%;
+      height: 420px;
+      border-radius: 8px;
+      background: #1c2128;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    svg.viewport-svg.dragging { cursor: grabbing; }
+    .hud-text { font-size: 12px; fill: #8b949e; pointer-events: none; }
+
+    table {
+      width: 100%;
+      max-width: 1100px;
+      margin: 24px 0;
+      font-size: 14px;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+    }
+    th, td { border: 1px solid #e8e8e8; padding: 10px 14px; text-align: left; }
+    th { background: #eef4fc; }
+  </style>
+</head>
+<body>
+
+  <h1>SVG 平移 / 缩放 / 旋转 — 对照 Canvas 坐标变换</h1>
+  <p class="intro">
+    Canvas 用 <code>translate</code>、<code>scale</code>、<code>rotate</code> 改的是「画笔坐标系」；
+    SVG 用 <code>transform</code> 改的是「元素所在坐标系」。效果类似，写法不同。
+  </p>
+
+  <!-- 对照表 -->
+  <table>
+    <thead>
+      <tr>
+        <th>操作</th>
+        <th>Canvas 2D</th>
+        <th>SVG</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>平移</td>
+        <td><code>ctx.translate(tx, ty)</code></td>
+        <td><code>transform="translate(tx, ty)"</code></td>
+      </tr>
+      <tr>
+        <td>缩放</td>
+        <td><code>ctx.scale(sx, sy)</code></td>
+        <td><code>transform="scale(sx, sy)"</code></td>
+      </tr>
+      <tr>
+        <td>旋转</td>
+        <td><code>ctx.rotate(angle)</code>（弧度）</td>
+        <td><code>transform="rotate(deg)"</code>（角度）</td>
+      </tr>
+      <tr>
+        <td>绕指定点旋转</td>
+        <td>先 translate 到中心 → rotate → translate 回去</td>
+        <td><code>rotate(deg, cx, cy)</code></td>
+      </tr>
+      <tr>
+        <td>保存 / 恢复</td>
+        <td><code>save()</code> / <code>restore()</code></td>
+        <td>嵌套 <code>&lt;g transform="..."&gt;</code> 或 CSS</td>
+      </tr>
+      <tr>
+        <td>矩阵</td>
+        <td><code>ctx.transform(a,b,c,d,e,f)</code></td>
+        <td><code>transform="matrix(a,b,c,d,e,f)"</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="grid">
+
+    <!-- 1 平移 -->
+    <div class="card">
+      <h2>1. 平移 translate</h2>
+      <p class="desc">把坐标原点移到 (60, 40)，再在「新原点」画矩形</p>
+      <div class="pair">
+        <div class="box">
+          <label>原始（左上角 20,30）</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <g class="axis">
+              <line x1="0" y1="80" x2="200" y2="80"/><line x1="100" y1="0" x2="100" y2="160"/>
+              <circle class="origin" cx="0" cy="0" r="4"/>
+              <text x="4" y="12">(0,0)</text>
+            </g>
+            <rect x="20" y="30" width="50" height="35" fill="#3498db" stroke="#2980b9"/>
+          </svg>
+        </div>
+        <div class="box">
+          <label>translate(60, 40) 后画同样 rect</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <g class="axis">
+              <line x1="0" y1="80" x2="200" y2="80"/><line x1="100" y1="0" x2="100" y2="160"/>
+            </g>
+            <g transform="translate(60, 40)">
+              <circle class="origin" cx="0" cy="0" r="4"/>
+              <text x="4" y="12">新原点</text>
+              <rect x="20" y="30" width="50" height="35" fill="#3498db" stroke="#2980b9"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <pre class="code"><span class="kw">&lt;g</span> <span class="fn">transform</span>=<span class="str">"translate(60, 40)"</span><span class="kw">&gt;</span>
+  <span class="kw">&lt;rect</span> <span class="fn">x</span>=<span class="str">"20"</span> <span class="fn">y</span>=<span class="str">"30"</span> ... <span class="kw">/&gt;</span>
+<span class="kw">&lt;/g&gt;</span>
+
+<span class="fn">// Canvas 等价：</span>
+ctx.translate(60, 40);
+ctx.fillRect(20, 30, 50, 35);</pre>
+    </div>
+
+    <!-- 2 缩放 -->
+    <div class="card">
+      <h2>2. 缩放 scale</h2>
+      <p class="desc">scale(2, 1.5) → x 拉 2 倍，y 拉 1.5 倍（相对当前原点）</p>
+      <div class="pair">
+        <div class="box">
+          <label>原始 40×30</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <rect x="30" y="50" width="40" height="30" fill="#2ecc71" stroke="#27ae60"/>
+          </svg>
+        </div>
+        <div class="box">
+          <label>scale(2, 1.5)</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <g transform="translate(30, 50) scale(2, 1.5)">
+              <rect x="0" y="0" width="40" height="30" fill="#2ecc71" stroke="#27ae60"/>
+            </g>
+            <text x="30" y="145" font-size="11" fill="#999">先 translate 再 scale 更易理解</text>
+          </svg>
+        </div>
+      </div>
+      <pre class="code"><span class="kw">&lt;g</span> <span class="fn">transform</span>=<span class="str">"translate(30,50) scale(2, 1.5)"</span><span class="kw">&gt;</span>
+  <span class="kw">&lt;rect</span> <span class="fn">x</span>=<span class="str">"0"</span> <span class="fn">y</span>=<span class="str">"0"</span> <span class="fn">width</span>=<span class="str">"40"</span> <span class="fn">height</span>=<span class="str">"30"</span> <span class="kw">/&gt;</span>
+<span class="kw">&lt;/g&gt;</span>
+
+<span class="fn">// Canvas：scale 以当前原点为中心放大</span>
+ctx.translate(30, 50);
+ctx.scale(2, 1.5);
+ctx.fillRect(0, 0, 40, 30);</pre>
+    </div>
+
+    <!-- 3 旋转 -->
+    <div class="card">
+      <h2>3. 旋转 rotate</h2>
+      <p class="desc">绕 (100,80) 转 45° — SVG 直接写中心点，Canvas 要三步</p>
+      <div class="pair">
+        <div class="box">
+          <label>未旋转</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <circle cx="100" cy="80" r="3" fill="#e74c3c"/>
+            <rect x="70" y="65" width="60" height="30" fill="#9b59b6" stroke="#8e44ad"/>
+          </svg>
+        </div>
+        <div class="box">
+          <label>rotate(45, 100, 80)</label>
+          <svg class="demo" viewBox="0 0 200 160">
+            <circle cx="100" cy="80" r="3" fill="#e74c3c"/>
+            <rect x="70" y="65" width="60" height="30" fill="#9b59b6" stroke="#8e44ad"
+                  transform="rotate(45, 100, 80)"/>
+          </svg>
+        </div>
+      </div>
+      <pre class="code"><span class="kw">&lt;rect</span> ... <span class="fn">transform</span>=<span class="str">"rotate(45, 100, 80)"</span> <span class="kw">/&gt;</span>
+
+<span class="fn">// Canvas 绕 (cx,cy) 旋转（弧度）：</span>
+ctx.translate(cx, cy);
+ctx.rotate(45 * Math.PI / 180);
+ctx.translate(-cx, -cy);
+ctx.fillRect(70, 65, 60, 30);</pre>
+    </div>
+
+    <!-- 4 组合顺序 -->
+    <div class="card">
+      <h2>4. 组合顺序（右 → 左应用）</h2>
+      <p class="desc">translate(80,60) scale(1.5) rotate(20) — 顺序不同，结果不同</p>
+      <svg class="demo" viewBox="0 0 200 160" style="margin:12px 16px 0;width:calc(100% - 32px)">
+        <g transform="translate(80, 60) scale(1.5) rotate(20)">
+          <rect x="0" y="0" width="40" height="25" fill="#e67e22" stroke="#d35400" opacity=".9"/>
+          <line x1="0" y1="0" x2="30" y2="0" stroke="#e74c3c" stroke-width="2"/>
+          <line x1="0" y1="0" x2="0" y2="30" stroke="#3498db" stroke-width="2"/>
+        </g>
+        <text x="10" y="155" font-size="11" fill="#666">红=x轴 蓝=y轴（变换后的局部坐标）</text>
+      </svg>
+      <pre class="code"><span class="fn">transform</span>=<span class="str">"translate(80,60) scale(1.5) rotate(20)"</span>
+
+<span class="fn">// 等价于矩阵连乘（从右往左作用到点上）</span>
+<span class="fn">// Canvas 同样：调用顺序 = 变换应用顺序</span>
+ctx.translate(80, 60);
+ctx.scale(1.5);
+ctx.rotate(20 * Math.PI / 180);</pre>
+    </div>
+
+    <!-- 5 viewBox 与画布 -->
+    <div class="card">
+      <h2>5. viewBox — 类似 Canvas 缩放整张图</h2>
+      <p class="desc">viewBox 定义「逻辑坐标系」，width/height 定义显示大小</p>
+      <div class="pair">
+        <div class="box">
+          <label>viewBox="0 0 100 100"（1:1）</label>
+          <svg class="demo" viewBox="0 0 100 100">
+            <rect x="10" y="10" width="80" height="80" fill="none" stroke="#333"/>
+            <circle cx="50" cy="50" r="30" fill="#1abc9c"/>
+          </svg>
+        </div>
+        <div class="box">
+          <label>viewBox="0 0 50 50"（放大 2 倍显示）</label>
+          <svg class="demo" viewBox="0 0 50 50">
+            <rect x="10" y="10" width="80" height="80" fill="none" stroke="#333" stroke-dasharray="4"/>
+            <circle cx="50" cy="50" r="30" fill="#1abc9c"/>
+          </svg>
+        </div>
+      </div>
+      <pre class="code"><span class="kw">&lt;svg</span> <span class="fn">viewBox</span>=<span class="str">"0 0 50 50"</span> <span class="fn">width</span>=<span class="str">"200"</span> <span class="fn">height</span>=<span class="str">"200"</span><span class="kw">&gt;</span>
+
+<span class="fn">// 类似 Canvas 把 50×50 的逻辑世界画到 200×200 像素</span>
+ctx.scale(4, 4);</pre>
+    </div>
+
+    <!-- 6 嵌套 g 类比 save restore -->
+    <div class="card">
+      <h2>6. 嵌套 &lt;g&gt; ≈ save / restore</h2>
+      <p class="desc">外层平移，内层再旋转，互不影响兄弟节点</p>
+      <svg class="demo" viewBox="0 0 200 160" style="margin:12px 16px 0;width:calc(100% - 32px)">
+        <g transform="translate(40, 30)">
+          <g transform="rotate(25)">
+            <rect x="0" y="0" width="50" height="30" fill="#3498db"/>
+          </g>
+          <g transform="translate(70, 0) rotate(-15)">
+            <rect x="0" y="0" width="50" height="30" fill="#e74c3c"/>
+          </g>
+        </g>
+      </svg>
+      <pre class="code">ctx.save();
+ctx.translate(40, 30);
+  ctx.save(); ctx.rotate(25 * Math.PI/180);
+  ctx.fillRect(0,0,50,30); ctx.restore();
+  ctx.save(); ctx.translate(70,0); ctx.rotate(-15 * Math.PI/180);
+  ctx.fillRect(0,0,50,30); ctx.restore();
+ctx.restore();</pre>
+    </div>
+  </div>
+
+  <!-- 交互：Canvas vs SVG 同步 -->
+  <div class="card interactive">
+    <h2>7. 交互对比：同一组 tx / ty / scale / rotate</h2>
+    <div class="controls">
+      <label>平移 X <input type="range" id="tx" min="0" max="120" value="50" /><output id="txv">50</output></label>
+      <label>平移 Y <input type="range" id="ty" min="0" max="100" value="40" /><output id="tyv">40</output></label>
+      <label>缩放 <input type="range" id="sc" min="5" max="25" value="10" /><output id="scv">1.0</output></label>
+      <label>旋转° <input type="range" id="rot" min="0" max="360" value="30" /><output id="rotv">30</output></label>
+    </div>
+    <div class="compare-row">
+      <div class="box">
+        <label>SVG transform</label>
+        <svg id="svgInteractive" class="demo" viewBox="0 0 220 180"></svg>
+      </div>
+      <div class="box">
+        <label>Canvas（同样变换顺序）</label>
+        <canvas id="cv" width="440" height="360" style="width:100%;height:200px;border:1px solid #e0e0e0;border-radius:6px;background:#fafafa"></canvas>
+      </div>
+    </div>
+    <pre class="code" id="liveCode"></pre>
+  </div>
+
+  <!-- 8 SVG 画布：平移 + 缩放 -->
+  <div class="card interactive viewport-card">
+    <h2>8. SVG 画布：拖拽平移 + 滚轮缩放（纯 SVG transform）</h2>
+    <p class="desc" style="padding-bottom:0">
+      世界坐标画在 <code>&lt;g id="viewport"&gt;</code> 里，通过改它的
+      <code>transform="translate(panX, panY) scale(s)"</code> 实现「相机」平移缩放，类似 Canvas 的 translate + scale。
+    </p>
+    <div class="viewport-toolbar">
+      <span>操作：拖拽平移 · 滚轮缩放 · 双击重置</span>
+      <button type="button" id="vpZoomIn">放大 +</button>
+      <button type="button" id="vpZoomOut">缩小 −</button>
+      <button type="button" id="vpReset">重置视图</button>
+      <span class="viewport-stats" id="vpStats">translate(0, 0) scale(1)</span>
+    </div>
+    <div class="viewport-wrap">
+      <svg id="worldCanvas" class="viewport-svg" viewBox="0 0 800 420">
+        <defs>
+          <pattern id="gridSmall" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#30363d" stroke-width="0.5"/>
+          </pattern>
+          <pattern id="gridLarge" width="100" height="100" patternUnits="userSpaceOnUse">
+            <rect width="100" height="100" fill="url(#gridSmall)"/>
+            <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#484f58" stroke-width="1"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#58a6ff"/>
+          </marker>
+        </defs>
+
+        <!-- HUD：不在 viewport 内，不随平移缩放 -->
+        <text class="hud-text" x="12" y="22">屏幕固定层（不 transform）</text>
+        <text class="hud-text" id="vpHud" x="12" y="40"></text>
+
+        <!-- 相机层：只改这一层的 transform -->
+        <g id="viewport">
+          <rect x="-2000" y="-2000" width="4000" height="4000" fill="url(#gridLarge)"/>
+          <!-- 世界坐标轴 -->
+          <line x1="-500" y1="0" x2="1500" y2="0" stroke="#484f58" stroke-width="1"/>
+          <line x1="0" y1="-500" x2="0" y2="900" stroke="#484f58" stroke-width="1"/>
+          <line x1="0" y1="210" x2="120" y2="210" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+          <line x1="400" y1="420" x2="400" y2="300" stroke="#3fb950" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="125" y="205" fill="#58a6ff" font-size="13">+x</text>
+          <text x="408" y="295" fill="#3fb950" font-size="13">+y</text>
+          <circle cx="400" cy="210" r="5" fill="#f85149"/>
+          <text x="408" y="228" fill="#f85149" font-size="12">世界原点 (400, 210)</text>
+
+          <!-- 示例图形（世界坐标） -->
+          <g id="worldShapes">
+            <rect x="120" y="80" width="100" height="70" rx="8" fill="#388bfd" stroke="#58a6ff" stroke-width="2" opacity="0.85"/>
+            <circle cx="580" cy="160" r="55" fill="#238636" stroke="#3fb950" stroke-width="2" opacity="0.85"/>
+            <path d="M 200 320 L 280 260 L 360 340 L 300 380 Z" fill="#8957e5" stroke="#a371f7" stroke-width="2" opacity="0.9"/>
+            <text x="120" y="75" fill="#8b949e" font-size="13">矩形 (120, 80)</text>
+            <text x="520" y="155" fill="#8b949e" font-size="13">圆 (580, 160)</text>
+            <text x="200" y="400" fill="#8b949e" font-size="13">多边形</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <pre class="code" id="viewportCode"></pre>
+  </div>
+
+  <script>
+    // ---------- 交互：SVG + Canvas 同步 ----------
+    const tx = document.getElementById('tx');
+    const ty = document.getElementById('ty');
+    const sc = document.getElementById('sc');
+    const rot = document.getElementById('rot');
+    const svgEl = document.getElementById('svgInteractive');
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const liveCode = document.getElementById('liveCode');
+
+    function vals() {
+      return {
+        tx: +tx.value,
+        ty: +ty.value,
+        s: +sc.value / 10,
+        r: +rot.value,
+      };
+    }
+
+    function updateOutputs(v) {
+      document.getElementById('txv').textContent = v.tx;
+      document.getElementById('tyv').textContent = v.ty;
+      document.getElementById('scv').textContent = v.s.toFixed(1);
+      document.getElementById('rotv').textContent = v.r;
+    }
+
+    function draw() {
+      const v = vals();
+      updateOutputs(v);
+      const tf = `translate(${v.tx}, ${v.ty}) scale(${v.s}) rotate(${v.r})`;
+
+      svgEl.innerHTML = `
+        <line x1="0" y1="90" x2="220" y2="90" stroke="#eee"/>
+        <line x1="110" y1="0" x2="110" y2="180" stroke="#eee"/>
+        <g transform="${tf}">
+          <rect x="0" y="0" width="50" height="32" fill="#3498db" stroke="#2980b9" stroke-width="2"/>
+          <line x1="0" y1="0" x2="40" y2="0" stroke="#e74c3c" stroke-width="2"/>
+          <line x1="0" y1="0" x2="0" y2="40" stroke="#27ae60" stroke-width="2"/>
+        </g>
+        <text x="8" y="172" font-size="11" fill="#666">transform="${tf}"</text>
+      `;
+
+      const dpr = 2;
+      cv.width = 220 * dpr;
+      cv.height = 180 * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, 220, 180);
+
+      ctx.strokeStyle = '#eee';
+      ctx.beginPath();
+      ctx.moveTo(0, 90); ctx.lineTo(220, 90);
+      ctx.moveTo(110, 0); ctx.lineTo(110, 180);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(v.tx, v.ty);
+      ctx.scale(v.s, v.s);
+      ctx.rotate((v.r * Math.PI) / 180);
+      ctx.fillStyle = '#3498db';
+      ctx.strokeStyle = '#2980b9';
+      ctx.lineWidth = 2;
+      ctx.fillRect(0, 0, 50, 32);
+      ctx.strokeRect(0, 0, 50, 32);
+      ctx.strokeStyle = '#e74c3c';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(40, 0); ctx.stroke();
+      ctx.strokeStyle = '#27ae60';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 40); ctx.stroke();
+      ctx.restore();
+
+      liveCode.textContent =
+`// SVG
+<g transform="translate(${v.tx}, ${v.ty}) scale(${v.s}) rotate(${v.r})">
+  <rect x="0" y="0" width="50" height="32" />
+</g>
+
+// Canvas（顺序相同）
+ctx.translate(${v.tx}, ${v.ty});
+ctx.scale(${v.s}, ${v.s});
+ctx.rotate(${v.r} * Math.PI / 180);
+ctx.fillRect(0, 0, 50, 32);`;
+    }
+
+    [tx, ty, sc, rot].forEach((el) => el.addEventListener('input', draw));
+    draw();
+
+    // ---------- SVG 画布：平移 + 缩放 ----------
+    const worldCanvas = document.getElementById('worldCanvas');
+    const viewportG = document.getElementById('viewport');
+    const vpStats = document.getElementById('vpStats');
+    const vpHud = document.getElementById('vpHud');
+    const vpCode = document.getElementById('viewportCode');
+
+    const vp = {
+      panX: 0,
+      panY: 0,
+      scale: 1,
+      minScale: 0.15,
+      maxScale: 8,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+    };
+
+    function applyViewportTransform() {
+      const { panX, panY, scale } = vp;
+      const tf = `translate(${panX.toFixed(1)}, ${panY.toFixed(1)}) scale(${scale.toFixed(3)})`;
+      viewportG.setAttribute('transform', tf);
+      vpStats.textContent = tf;
+      vpHud.textContent = `世界坐标示例：矩形左上角 (120, 80)`;
+      vpCode.textContent =
+`<g id="viewport" transform="translate(${panX.toFixed(1)}, ${panY.toFixed(1)}) scale(${scale.toFixed(3)})">
+  <!-- 网格、坐标轴、图形都写在这里 -->
+  <rect x="120" y="80" width="100" height="70" />
+  <circle cx="580" cy="160" r="55" />
+  ...
+</g>
+
+// 等价 Canvas 思路：
+// ctx.save();
+// ctx.translate(panX, panY);
+// ctx.scale(scale, scale);
+//   // 画世界内容…
+// ctx.restore();`;
+    }
+
+    /** 屏幕像素坐标 → SVG viewBox 坐标 */
+    function clientToSvg(clientX, clientY) {
+      const pt = worldCanvas.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const ctm = worldCanvas.getScreenCTM();
+      if (!ctm) return { x: clientX, y: clientY };
+      return pt.matrixTransform(ctm.inverse());
+    }
+
+    function zoomAt(svgX, svgY, factor) {
+      const newScale = Math.min(vp.maxScale, Math.max(vp.minScale, vp.scale * factor));
+      const ratio = newScale / vp.scale;
+      vp.panX = svgX - (svgX - vp.panX) * ratio;
+      vp.panY = svgY - (svgY - vp.panY) * ratio;
+      vp.scale = newScale;
+      applyViewportTransform();
+    }
+
+    function resetViewport() {
+      vp.panX = 0;
+      vp.panY = 0;
+      vp.scale = 1;
+      applyViewportTransform();
+    }
+
+    worldCanvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      vp.dragging = true;
+      vp.lastX = e.clientX;
+      vp.lastY = e.clientY;
+      worldCanvas.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!vp.dragging) return;
+      vp.panX += e.clientX - vp.lastX;
+      vp.panY += e.clientY - vp.lastY;
+      vp.lastX = e.clientX;
+      vp.lastY = e.clientY;
+      applyViewportTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      vp.dragging = false;
+      worldCanvas.classList.remove('dragging');
+    });
+
+    worldCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const p = clientToSvg(e.clientX, e.clientY);
+      const factor = e.deltaY > 0 ? 0.92 : 1.08;
+      zoomAt(p.x, p.y, factor);
+    }, { passive: false });
+
+    worldCanvas.addEventListener('dblclick', resetViewport);
+
+    worldCanvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      vp.dragging = true;
+      vp.lastX = e.touches[0].clientX;
+      vp.lastY = e.touches[0].clientY;
+    }, { passive: true });
+
+    worldCanvas.addEventListener('touchmove', (e) => {
+      if (!vp.dragging || e.touches.length !== 1) return;
+      e.preventDefault();
+      vp.panX += e.touches[0].clientX - vp.lastX;
+      vp.panY += e.touches[0].clientY - vp.lastY;
+      vp.lastX = e.touches[0].clientX;
+      vp.lastY = e.touches[0].clientY;
+      applyViewportTransform();
+    }, { passive: false });
+
+    worldCanvas.addEventListener('touchend', () => {
+      vp.dragging = false;
+    });
+
+    document.getElementById('vpReset').addEventListener('click', resetViewport);
+    document.getElementById('vpZoomIn').addEventListener('click', () => {
+      zoomAt(400, 210, 1.25);
+    });
+    document.getElementById('vpZoomOut').addEventListener('click', () => {
+      zoomAt(400, 210, 0.8);
+    });
+
+    applyViewportTransform();
+  </script>
+</body>
+</html>
